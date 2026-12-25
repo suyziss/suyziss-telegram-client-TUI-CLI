@@ -143,7 +143,7 @@ class WebTelegram:
         items = await self.telegram.history(entity, max(1, min(limit, 100)))
         result = []
         for message in reversed(items):
-            sender = await message.get_sender() if message.sender_id else None
+            sender = message.sender if message.sender_id else None
             sender_name = (
                 getattr(sender, "first_name", None)
                 or getattr(sender, "title", None)
@@ -334,10 +334,18 @@ async def run_gui(host: str = "127.0.0.1", port: int = 8765):
     server = uvicorn.Server(config)
     url = f"http://{host}:{port}"
     print(f"Suyziss Telegram GUI: {url}")
-    opener = shutil.which("termux-open-url")
-    if opener:
-        try:
-            subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except OSError:
-            pass
+    async def open_browser_after_start():
+        await asyncio.sleep(1)
+        opener = shutil.which("termux-open-url")
+        if opener:
+            try:
+                subprocess.Popen(
+                    [opener, url],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except OSError:
+                pass
+
+    asyncio.create_task(open_browser_after_start())
     await server.serve()
