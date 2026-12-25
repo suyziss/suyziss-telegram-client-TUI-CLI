@@ -10,7 +10,7 @@ Suyziss Telegram is a Telegram MTProto client for Termux. Version 0.4.0 introduc
 - **Local address:** `http://127.0.0.1:8765`.
 - **Session storage:** `~/.suyziss-telegram/`.
 
-The GUI is served only on loopback (127.0.0.1). It is not exposed to the Wi-Fi/LAN network. Keep the Termux server running while using the browser interface. This is a local web app/PWA-ready interface, not an APK or native Android application.
+The GUI is served only on loopback (127.0.0.1). It is not exposed to the Wi-Fi/LAN network. Keep the Termux server running while using the browser interface. This is a local browser-based mobile interface, not an APK or native Android application.
 
 ## Install
 
