@@ -88,19 +88,24 @@ class WebTelegram:
             except OSError:
                 pass
 
-    async def dialogs(self, limit: int = 100):
+    async def dialogs(self, limit: int = 100, folder: int = 0):
         self.require_auth()
-        items = await self.telegram.dialogs(max(1, min(limit, 200)))
-        self.entities = {int(item.id): item.entity for item in items}
+        items = await self.telegram.client.get_dialogs(
+            limit=max(1, min(limit, 200)), folder=folder
+        )
+        self.entities.update({int(item.id): item.entity for item in items})
         result = []
         for item in items:
             entity = item.entity
             last = item.message
+            media = getattr(last, "media", None) if last else None
             preview = ""
             if last:
                 preview = last.message or (
                     "Фото" if getattr(last, "photo", None)
-                    else "Вложение" if last.media else ""
+                    else "Видео" if getattr(last, "video", None)
+                    else "Голосовое сообщение" if getattr(last, "voice", None)
+                    else "Вложение" if media else ""
                 )
             result.append({
                 "id": int(item.id),
@@ -114,6 +119,9 @@ class WebTelegram:
                     or getattr(entity, "gigagroup", False)
                 ),
                 "is_channel": bool(getattr(entity, "broadcast", False)),
+                "pinned": bool(getattr(item, "pinned", False)),
+                "archived": folder == 1,
+                "last_message_id": int(last.id) if last else 0,
             })
         return result
 
@@ -126,33 +134,52 @@ class WebTelegram:
             )
         return entity
 
-    async def messages(self, chat_id: int, limit: int = 50):
+    async def messages(
+        self, chat_id: int, limit: int = 50, offset_id: int = 0, min_id: int = 0
+    ):
         self.require_auth()
-        items = await self.telegram.history(
-            self.entity(chat_id), max(1, min(limit, 100))
+        entity = self.entity(chat_id)
+        items = await self.telegram.client.get_messages(
+            entity,
+            limit=max(1, min(limit, 100)),
+            offset_id=max(0, offset_id),
+            min_id=max(0, min_id),
         )
         result = []
         for message in reversed(items):
-            sender = message.sender if message.sender_id else None
+            sender = await message.get_sender() if message.sender_id else None
             sender_name = (
                 getattr(sender, "first_name", None)
                 or getattr(sender, "title", None)
                 or getattr(sender, "username", None)
                 or ("Вы" if message.out else "Telegram")
             )
+            media_kind = None
+            if getattr(message, "photo", None):
+                media_kind = "photo"
+            elif getattr(message, "video", None):
+                media_kind = "video"
+            elif getattr(message, "voice", None):
+                media_kind = "voice"
+            elif getattr(message, "audio", None):
+                media_kind = "audio"
+            elif getattr(message, "document", None):
+                media_kind = "document"
+            elif message.media:
+                media_kind = "file"
             result.append({
                 "id": int(message.id),
                 "text": message.message or "",
                 "date": message.date.isoformat() if message.date else None,
                 "out": bool(message.out),
                 "sender": sender_name,
+                "sender_id": int(message.sender_id) if message.sender_id else None,
                 "media": bool(message.media),
-                "media_kind": (
-                    "photo" if getattr(message, "photo", None)
-                    else "file" if message.media else None
-                ),
+                "media_kind": media_kind,
                 "reply_to": message.reply_to_msg_id,
                 "edited": bool(message.edit_date),
+                "views": getattr(message, "views", None),
+                "post_author": getattr(message, "post_author", None),
             })
         return result
 
@@ -230,13 +257,20 @@ async def auth_verify_password(request: Request):
 
 async def api_dialogs(request: Request):
     limit = query_int(request, "limit", 100)
-    return JSONResponse(await runtime().dialogs(limit))
+    folder = query_int(request, "folder", 0)
+    if folder not in (0, 1):
+        raise HTTPException(status_code=422, detail="Недопустимая папка диалогов.")
+    return JSONResponse(await runtime().dialogs(limit, folder))
 
 
 async def api_messages(request: Request):
     chat_id = path_id(request, "chat_id")
     limit = query_int(request, "limit", 50)
-    return JSONResponse(await runtime().messages(chat_id, limit))
+    offset_id = query_int(request, "offset_id", 0)
+    min_id = query_int(request, "min_id", 0)
+    if offset_id < 0 or min_id < 0:
+        raise HTTPException(status_code=422, detail="ID сообщения не может быть отрицательным.")
+    return JSONResponse(await runtime().messages(chat_id, limit, offset_id, min_id))
 
 
 async def api_send(request: Request):
