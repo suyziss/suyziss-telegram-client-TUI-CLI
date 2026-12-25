@@ -13,11 +13,11 @@ from .config import APP_DIR
 console = Console()
 
 
-async def run_interactive(tg):
+async def run_shell(tg):
     console.print(
         Panel.fit(
-            "[bold #B998DD]SUYZISS TELEGRAM[/]\n"
-            "[dim]Hybrid terminal client • MTProto • Termux ARM64[/]\n"
+            "[bold #B998DD]SUYZISS TELEGRAM SHELL[/]\n"
+            "[dim]Hybrid CLI • MTProto • Termux ARM64[/]\n"
             "Введите [bold]help[/] для списка команд.",
             border_style="#63589F",
         )
@@ -40,23 +40,32 @@ async def run_interactive(tg):
 async def async_main():
     parser = argparse.ArgumentParser(
         prog="suyziss-tg",
-        description="Suyziss Telegram — hybrid CLI/TUI client",
+        description="Suyziss Telegram — hybrid TUI/CLI client",
     )
     parser.add_argument(
         "command",
         nargs="?",
-        default="interactive",
-        help="команда; без команды запускается интерактивный режим",
+        default="tui",
+        help="команда; без команды запускается графический TUI в терминале",
     )
     parser.add_argument("args", nargs=argparse.REMAINDER)
+    parser.add_argument(
+        "--shell",
+        action="store_true",
+        help="запустить интерактивную командную оболочку",
+    )
     args = parser.parse_args()
 
     tg = Telegram()
     try:
         username = await tg.connect()
         console.print(f"[green]Подключено:[/] {username}")
-        if args.command == "interactive":
-            await run_interactive(tg)
+        if args.shell:
+            await run_shell(tg)
+        elif args.command == "tui":
+            from .tui import SuyzissApp
+            app = SuyzissApp(tg)
+            await app.run_async()
         else:
             await execute(tg, [args.command, *args.args])
     finally:
