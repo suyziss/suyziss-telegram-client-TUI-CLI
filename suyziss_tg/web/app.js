@@ -113,6 +113,7 @@ async function openChat(id) {
   $("profile-view").classList.remove("active");
   $("conversation-view").classList.add("active");
   $("back").classList.remove("hidden");
+  document.querySelector(".bottom-nav").classList.add("hidden");
   $("top-title").textContent = chat.title;
   $("top-subtitle").textContent = "Переписка";
   $("messages").innerHTML = '<div class="loading">Загрузка сообщений…</div>';
@@ -215,6 +216,7 @@ $("back").addEventListener("click", () => {
   $("profile-view").classList.remove("active");
   $("chats-view").classList.add("active");
   $("back").classList.add("hidden");
+  document.querySelector(".bottom-nav").classList.remove("hidden");
   $("top-title").textContent = "Suyziss Telegram";
   $("top-subtitle").textContent = state.profile?.name || "Telegram";
 });
@@ -231,6 +233,7 @@ function showView(name) {
   $("chats-view").classList.toggle("active", name === "chats");
   $("profile-view").classList.toggle("active", name === "profile");
   $("back").classList.add("hidden");
+  document.querySelector(".bottom-nav").classList.remove("hidden");
   document.querySelectorAll(".nav-item").forEach(item => item.classList.toggle("selected", item.dataset.view === name));
   $("top-title").textContent = name === "profile" ? "Профиль" : "Suyziss Telegram";
   $("top-subtitle").textContent = state.profile?.name || "Telegram";
