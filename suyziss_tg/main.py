@@ -17,7 +17,7 @@ async def run_shell(tg):
     console.print(
         Panel.fit(
             "[bold #B998DD]SUYZISS TELEGRAM SHELL[/]\n"
-            "[dim]Hybrid CLI • MTProto • Termux ARM64[/]\n"
+            "[dim]MTProto • Termux ARM64[/]\n"
             "Введите [bold]help[/] для списка команд.",
             border_style="#63589F",
         )
@@ -40,13 +40,13 @@ async def run_shell(tg):
 async def async_main():
     parser = argparse.ArgumentParser(
         prog="suyziss-tg",
-        description="Suyziss Telegram — hybrid TUI/CLI client",
+        description="Suyziss Telegram — mobile GUI with optional TUI/CLI",
     )
     parser.add_argument(
         "command",
         nargs="?",
-        default="tui",
-        help="команда; без команды запускается графический TUI в терминале",
+        default="gui",
+        help="gui (по умолчанию), tui или команда CLI",
     )
     parser.add_argument("args", nargs=argparse.REMAINDER)
     parser.add_argument(
@@ -55,6 +55,11 @@ async def async_main():
         help="запустить интерактивную командную оболочку",
     )
     args = parser.parse_args()
+
+    if args.command == "gui" and not args.shell:
+        from .web_gui import run_gui
+        await run_gui()
+        return
 
     tg = Telegram()
     try:
