@@ -177,7 +177,7 @@ class SuyzissApp(App):
         try:
             if name in ("help", "?"):
                 log.clear()
-                log.write(HELP)
+                log.write(Text.from_markup(HELP))
                 log.write("\nTUI: /history [limit], /search <query>, /reply <id> <text>,")
                 log.write("/edit <id> <text>, /delete <id>, /pin <id>, /unpin <id>,")
                 log.write("/react <id> <emoji>, /upload <path> [caption],")
