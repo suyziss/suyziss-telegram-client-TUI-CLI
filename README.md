@@ -1,96 +1,99 @@
 # Suyziss Telegram — Termux ARM64
 
-Hybrid Telegram client with a keyboard-driven terminal UI (TUI) and direct CLI commands. Built on Telegram MTProto through Telethon.
+Suyziss Telegram is a Telegram MTProto client for Termux. Version 0.4.0 introduces a mobile-first browser GUI while retaining the optional terminal UI and CLI.
 
-## Requirements
+## Architecture
 
-- Termux on Android (ARM64 supported)
-- Python 3.10+
-- Telegram API ID and API Hash from Telegram's official developer portal
+- **Telegram engine:** Telethon / MTProto.
+- **GUI backend:** FastAPI + Uvicorn, running locally in Termux.
+- **Mobile interface:** responsive HTML, CSS and JavaScript, styled after the familiar Telegram mobile layout.
+- **Local address:** `http://127.0.0.1:8765`.
+- **Session storage:** `~/.suyziss-telegram/`.
+
+The GUI is served only on loopback (127.0.0.1). It is not exposed to the Wi-Fi/LAN network. Keep the Termux server running while using the browser interface. This is a local web app/PWA-ready interface, not an APK or native Android application.
 
 ## Install
 
 ```bash
 pkg update && pkg upgrade
-pkg install python clang rust libffi openssl git
+pkg install python git
 git clone https://github.com/suyziss/suyziss-telegram-client-TUI-CLI.git
 cd suyziss-telegram-client-TUI-CLI
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 cp .env.example .env
 nano .env
 ```
 
-Set `TG_API_ID` and `TG_API_HASH` in `.env`. Optionally set `TG_PHONE`.
-Never share or commit `.env`, `*.session`, or session journals. The account
-session is stored under `~/.suyziss-telegram/`.
+Set your Telegram API ID and API Hash in `.env`:
 
-## Run the TUI
+```env
+TG_API_ID=your_api_id
+TG_API_HASH=your_api_hash
+# Optional:
+TG_PHONE=+996...
+```
+
+Do not share or commit `.env`, `*.session`, or session journals. The account session is stored under `~/.suyziss-telegram/`.
+
+## Launch the mobile GUI
 
 ```bash
 python -m suyziss_tg
 ```
 
-- Select chats with the arrow keys.
-- Enter opens the selected chat.
-- Type a message and press Enter to send.
-- `/help` shows TUI commands.
-- `/refresh` reloads dialogs.
-- `/read` marks the active chat as read.
-- `/history [limit]`, `/search <query>`
-- `/reply <id> <text>`, `/edit <id> <text>`, `/delete <id>`
-- `/pin <id>`, `/unpin <id>`, `/react <id> <emoji>`
-- `/upload <path> [caption]`, `/download <id> [directory]`
-- `/forward <id> <destination>`, `/contacts`, `/profile`
-- Ctrl+R refreshes chats; Ctrl+Q quits.
+Open this address in the Android browser if it does not open automatically:
 
-## Run the interactive shell
+```text
+http://127.0.0.1:8765
+```
+
+The first launch presents the Telegram login flow in the browser, including the login code and optional two-step verification password.
+
+## GUI features in this migration baseline
+
+- Mobile chat list with local filtering and unread counters.
+- Chat history and five-second refresh while a conversation is open.
+- Send messages and reply to a message.
+- Edit and delete your own messages where Telegram permits it.
+- Send emoji reactions.
+- Upload files up to 50 MB and download message attachments.
+- Search messages in the active chat.
+- Mark chats as read.
+- Profile screen and account details.
+
+The GUI is an initial functional migration baseline. It is not yet feature-complete with the official Telegram client. Group/channel administration, albums, stickers, voice messages, calls, push notifications, advanced settings, and the Suyziss plugin SDK are not implemented in this baseline.
+
+## Optional terminal modes
+
+Terminal UI:
+
+```bash
+python -m suyziss_tg tui
+```
+
+Interactive shell:
 
 ```bash
 python -m suyziss_tg --shell
 ```
 
-## Direct CLI commands
+Direct CLI examples:
 
 ```bash
 python -m suyziss_tg chats 50
 python -m suyziss_tg history @channel 25
 python -m suyziss_tg send @username "Hello from Suyziss Telegram"
-python -m suyziss_tg search @channel "release notes"
-python -m suyziss_tg upload @username "/sdcard/Download/photo.jpg" "Photo"
-python -m suyziss_tg download @channel 123 ~/storage/downloads
 ```
 
-## Supported commands
+## Security notes
 
-| Command | Description |
-|---|---|
-| `chats [limit]` | List dialogs |
-| `history <chat> [limit]` | Read recent messages |
-| `send <chat> <message>` | Send a message |
-| `reply <chat> <id> <message>` | Reply |
-| `edit <chat> <id> <message>` | Edit a message |
-| `delete <chat> <id>` | Delete where permitted |
-| `search <chat> <query>` | Search messages |
-| `forward <source> <id> <destination>` | Forward |
-| `pin <chat> <id>` / `unpin <chat> <id>` | Pin or unpin |
-| `react <chat> <id> <emoji>` | React |
-| `read <chat>` | Mark chat read |
-| `info <chat> <id>` | Message metadata |
-| `contacts`, `profile` | Account information |
-| `upload`, `download` | File transfer |
-| `logout`, `help`, `exit` | Session controls |
+- The web server binds to `127.0.0.1` only.
+- API credentials belong in the local `.env` file.
+- Never share `.env`, `*.session`, or session journals.
+- Treat the Telethon session file like an account password.
+- Telegram permissions, privacy settings, and rate limits still apply.
 
-## Security
+## Validation status
 
-- Keep API credentials in the local `.env` file only.
-- Never commit `.env`, `*.session`, or session journals.
-- Treat the session file like an account password.
-- Telegram server permissions, privacy settings, and API limits apply.
-
-## Status
-
-Development version 0.3.0. TUI navigation, chat history display, message
-composition, and CLI operations are implemented. This is not an official
-Telegram GUI replacement. Full real-account integration testing on Termux
-is still required; features not listed above are not claimed as implemented.
+The GUI code has been added to the development branch. It has not yet been verified on a physical Android/Termux device or against a real Telegram account. Do not treat this migration baseline as a tested release.
