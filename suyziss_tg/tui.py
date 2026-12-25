@@ -1,3 +1,5 @@
+import shlex
+
 from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input, Label, ListItem, ListView, RichLog, Static
@@ -45,7 +47,10 @@ class SuyzissApp(App):
             with Vertical(id="chat-pane"):
                 yield Static("Выбери чат слева", id="active-chat")
                 yield RichLog(id="chat-log", wrap=True, markup=False, highlight=False)
-                yield Input(placeholder="Сообщение…  (Enter — отправить)", id="composer")
+                yield Input(
+                    placeholder="Сообщение…  Enter — отправить • /help — команды",
+                    id="composer",
+                )
         yield Static("Подключение…", id="status")
         yield Footer()
 
@@ -56,26 +61,26 @@ class SuyzissApp(App):
         self.query_one("#composer", Input).focus()
         await self.load_chats()
 
-    async def on_new_message(self, event):
-        if self.current_dialog is None:
-            return
-        if event.chat_id != self.current_dialog.id:
-            return
-        sender = await event.get_sender()
-        sender_name = (
-            getattr(sender, "username", None)
-            or getattr(sender, "first_name", None)
-            or str(event.sender_id or "Telegram")
-        )
-        body = event.raw_text or ("[медиа]" if event.message.media else "[событие]")
-        log = self.query_one("#chat-log", RichLog)
-        log.write(Text(f"{sender_name}  ·  #{event.message.id}\\n", style="bold #b998dd"))
-        log.write(body)
-        log.write("")
-        self.set_status("Новое сообщение получено.")
-
     def set_status(self, value):
         self.query_one("#status", Static).update(value)
+
+    def active_entity(self):
+        if self.current_dialog is None:
+            raise ValueError("Сначала выбери чат.")
+        return self.current_dialog.entity
+
+    def write_messages(self, messages, clear=False):
+        log = self.query_one("#chat-log", RichLog)
+        if clear:
+            log.clear()
+        for message in reversed(messages):
+            sender = str(message.sender_id or "service")
+            body = message.message or (
+                "[медиа]" if message.media else "[служебное событие]"
+            )
+            log.write(Text(f"{sender}  ·  #{message.id}\n", style="bold #b998dd"))
+            log.write(body)
+            log.write("")
 
     async def load_chats(self):
         self.set_status("Загружаю диалоги…")
@@ -108,22 +113,37 @@ class SuyzissApp(App):
         self.query_one("#active-chat", Static).update(
             Text(f"{title}  •  ID: {dialog.id}", style="bold #f3e0f7")
         )
-        log = self.query_one("#chat-log", RichLog)
-        log.clear()
         self.set_status(f"Загружаю историю: {title}")
         try:
             messages = await self.telegram.history(dialog.entity, 50)
-            for message in reversed(messages):
-                sender = str(message.sender_id or "service")
-                body = message.message or ("[медиа]" if message.media else "[событие]")
-                log.write(Text(f"{sender}  ·  #{message.id}\n", style="bold #b998dd"))
-                log.write(body)
-                log.write("")
+            self.write_messages(messages, clear=True)
             await self.telegram.mark_read(dialog.entity)
             self.set_status(f"{title} • {len(messages)} сообщений")
         except Exception as exc:
-            log.write(Text(f"Не удалось загрузить историю: {exc}", style="bold red"))
+            self.query_one("#chat-log", RichLog).write(
+                Text(f"Не удалось загрузить историю: {exc}", style="bold red")
+            )
             self.set_status("Ошибка загрузки истории")
+
+    async def on_new_message(self, event):
+        if self.current_dialog is None:
+            return
+        if event.chat_id != self.current_dialog.id:
+            return
+        sender = await event.get_sender()
+        sender_name = (
+            getattr(sender, "username", None)
+            or getattr(sender, "first_name", None)
+            or str(event.sender_id or "Telegram")
+        )
+        body = event.raw_text or (
+            "[медиа]" if event.message.media else "[событие]"
+        )
+        log = self.query_one("#chat-log", RichLog)
+        log.write(Text(f"{sender_name}  ·  #{event.message.id}\n", style="bold #b998dd"))
+        log.write(body)
+        log.write("")
+        self.set_status("Новое сообщение получено.")
 
     async def on_input_submitted(self, event: Input.Submitted):
         value = event.value.strip()
@@ -133,11 +153,8 @@ class SuyzissApp(App):
         if value.startswith("/"):
             await self.run_slash_command(value[1:])
             return
-        if self.current_dialog is None:
-            self.set_status("Сначала выбери чат.")
-            return
         try:
-            sent = await self.telegram.send(self.current_dialog.entity, value)
+            sent = await self.telegram.send(self.active_entity(), value)
             log = self.query_one("#chat-log", RichLog)
             log.write(Text(f"Вы  ·  #{sent.id}\n", style="bold #b998dd"))
             log.write(value)
@@ -147,26 +164,100 @@ class SuyzissApp(App):
             self.set_status(f"Ошибка отправки: {exc}")
 
     async def run_slash_command(self, command):
-        parts = command.split(maxsplit=1)
-        name = parts[0].lower() if parts else ""
-        if name in ("help", "?"):
-            log = self.query_one("#chat-log", RichLog)
-            log.clear()
-            log.write(HELP)
-            self.set_status("Справка команд")
-        elif name in ("refresh", "chats"):
-            await self.load_chats()
-        elif name == "read" and self.current_dialog is not None:
-            await self.telegram.mark_read(self.current_dialog.entity)
-            self.set_status("Чат отмечен прочитанным.")
-        elif name == "profile":
-            user = await self.telegram.profile()
-            self.set_status(
-                f"{user.first_name or ''} {user.last_name or ''} • "
-                f"@{user.username or '—'} • ID {user.id}"
-            )
-        else:
-            self.set_status("Команда не распознана. Введи /help.")
+        try:
+            parts = shlex.split(command)
+        except ValueError as exc:
+            self.set_status(f"Ошибка кавычек: {exc}")
+            return
+        if not parts:
+            return
+
+        name = parts[0].lower()
+        log = self.query_one("#chat-log", RichLog)
+        try:
+            if name in ("help", "?"):
+                log.clear()
+                log.write(HELP)
+                log.write("\nTUI: /history [limit], /search <query>, /reply <id> <text>,")
+                log.write("/edit <id> <text>, /delete <id>, /pin <id>, /unpin <id>,")
+                log.write("/react <id> <emoji>, /upload <path> [caption],")
+                log.write("/download <id> [directory], /forward <id> <destination>.")
+                self.set_status("Справка команд")
+            elif name in ("refresh", "chats"):
+                await self.load_chats()
+            elif name == "profile":
+                user = await self.telegram.profile()
+                self.set_status(
+                    f"{user.first_name or ''} {user.last_name or ''} • "
+                    f"@{user.username or '—'} • ID {user.id}"
+                )
+            elif name == "contacts":
+                users = await self.telegram.contacts()
+                log.clear()
+                for user in users:
+                    full_name = " ".join(
+                        item for item in [user.first_name, user.last_name] if item
+                    )
+                    log.write(f"{full_name}  @{user.username or ''}  ID {user.id}")
+                self.set_status(f"Контактов: {len(users)}")
+            elif name == "read":
+                await self.telegram.mark_read(self.active_entity())
+                self.set_status("Чат отмечен прочитанным.")
+            elif name == "history":
+                limit = int(parts[1]) if len(parts) > 1 else 50
+                messages = await self.telegram.history(self.active_entity(), limit)
+                self.write_messages(messages, clear=True)
+                self.set_status(f"Загружено сообщений: {len(messages)}")
+            elif name == "search" and len(parts) >= 2:
+                messages = await self.telegram.search(
+                    self.active_entity(), " ".join(parts[1:])
+                )
+                self.write_messages(messages, clear=True)
+                self.set_status(f"Результаты поиска: {len(messages)}")
+            elif name == "reply" and len(parts) >= 3:
+                sent = await self.telegram.send(
+                    self.active_entity(), " ".join(parts[2:]), int(parts[1])
+                )
+                self.set_status(f"Ответ отправлен: #{sent.id}")
+            elif name == "edit" and len(parts) >= 3:
+                await self.telegram.edit(
+                    self.active_entity(), parts[1], " ".join(parts[2:])
+                )
+                self.set_status("Сообщение изменено.")
+            elif name == "delete" and len(parts) == 2:
+                await self.telegram.delete(self.active_entity(), parts[1])
+                self.set_status("Запрос на удаление выполнен.")
+            elif name == "pin" and len(parts) == 2:
+                await self.telegram.pin(self.active_entity(), parts[1])
+                self.set_status("Сообщение закреплено, если разрешено.")
+            elif name == "unpin" and len(parts) == 2:
+                await self.telegram.unpin(self.active_entity(), parts[1])
+                self.set_status("Сообщение откреплено.")
+            elif name == "react" and len(parts) == 3:
+                await self.telegram.react(self.active_entity(), parts[1], parts[2])
+                self.set_status("Реакция отправлена.")
+            elif name == "upload" and len(parts) >= 2:
+                sent = await self.telegram.upload(
+                    self.active_entity(),
+                    parts[1],
+                    " ".join(parts[2:]) if len(parts) > 2 else "",
+                )
+                self.set_status(f"Файл отправлен: #{sent.id}")
+            elif name == "download" and len(parts) >= 2:
+                directory = parts[2] if len(parts) > 2 else "."
+                path = await self.telegram.download(
+                    self.active_entity(), parts[1], directory
+                )
+                self.set_status(f"Файл сохранён: {path}")
+            elif name == "forward" and len(parts) == 3:
+                await self.telegram.forward(
+                    self.active_entity(), parts[1], parts[2]
+                )
+                self.set_status("Пересылка выполнена.")
+            else:
+                self.set_status("Команда или аргументы неверны. Введи /help.")
+        except Exception as exc:
+            self.set_status(f"Ошибка: {type(exc).__name__}: {exc}")
 
     def action_refresh_chats(self):
         self.run_worker(self.load_chats(), exclusive=True)
