@@ -122,6 +122,7 @@ class WebTelegram:
                 "pinned": bool(getattr(item, "pinned", False)),
                 "archived": folder == 1,
                 "last_message_id": int(last.id) if last else 0,
+                "avatar_url": f"/api/chats/{int(item.id)}/avatar",
             })
         return result
 
@@ -180,6 +181,7 @@ class WebTelegram:
                 "edited": bool(message.edit_date),
                 "views": getattr(message, "views", None),
                 "post_author": getattr(message, "post_author", None),
+                "media_url": f"/api/chats/{chat_id}/messages/{int(message.id)}/media" if message.media else None,
             })
         return result
 
@@ -384,6 +386,61 @@ async def api_download(request: Request):
     return FileResponse(path, filename=Path(path).name)
 
 
+async def api_media(request: Request):
+    current = runtime()
+    current.require_auth()
+    chat_id = path_id(request, "chat_id")
+    message_id = path_id(request, "message_id")
+    message = await current.telegram.message_info(current.entity(chat_id), message_id)
+    if not message.media:
+        raise HTTPException(status_code=404, detail="У сообщения нет вложения.")
+    cache_dir = APP_DIR / "web-cache" / str(chat_id)
+    cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cached = next(cache_dir.glob(f"{message_id}.*"), None)
+    if cached and cached.is_file() and cached.stat().st_size:
+        return FileResponse(cached, filename=cached.name)
+    downloaded = await current.telegram.client.download_media(
+        message, file=str(cache_dir / str(message_id))
+    )
+    if not downloaded:
+        raise HTTPException(status_code=404, detail="Не удалось загрузить медиа.")
+    path = Path(downloaded)
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+    return FileResponse(path, filename=path.name)
+
+
+async def api_chat_avatar(request: Request):
+    current = runtime()
+    current.require_auth()
+    chat_id = path_id(request, "chat_id")
+    entity = current.entity(chat_id)
+    cache_dir = APP_DIR / "web-cache" / "avatars"
+    cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = cache_dir / f"chat-{chat_id}.jpg"
+    if not target.exists() or not target.stat().st_size:
+        downloaded = await current.telegram.client.download_profile_photo(entity, file=str(target))
+        if not downloaded:
+            raise HTTPException(status_code=404, detail="Аватар отсутствует.")
+    return FileResponse(target, media_type="image/jpeg")
+
+
+async def api_profile_avatar(request: Request):
+    current = runtime()
+    current.require_auth()
+    me = await current.telegram.profile()
+    cache_dir = APP_DIR / "web-cache" / "avatars"
+    cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = cache_dir / "profile.jpg"
+    if not target.exists() or not target.stat().st_size:
+        downloaded = await current.telegram.client.download_profile_photo(me, file=str(target))
+        if not downloaded:
+            raise HTTPException(status_code=404, detail="Аватар профиля отсутствует.")
+    return FileResponse(target, media_type="image/jpeg")
+
+
 async def api_search(request: Request):
     current = runtime()
     current.require_auth()
@@ -440,6 +497,9 @@ routes = [
     Route("/api/chats/{chat_id}/messages/{message_id}", api_delete, methods=["DELETE"]),
     Route("/api/chats/{chat_id}/messages/{message_id}/reaction", api_react, methods=["POST"]),
     Route("/api/chats/{chat_id}/messages/{message_id}/download", api_download, methods=["GET"]),
+    Route("/api/chats/{chat_id}/messages/{message_id}/media", api_media, methods=["GET"]),
+    Route("/api/chats/{chat_id}/avatar", api_chat_avatar, methods=["GET"]),
+    Route("/api/profile/avatar", api_profile_avatar, methods=["GET"]),
     Route("/api/chats/{chat_id}/upload", api_upload, methods=["POST"]),
     Route("/api/chats/{chat_id}/read", api_read, methods=["POST"]),
     Route("/api/search", api_search, methods=["GET"]),
