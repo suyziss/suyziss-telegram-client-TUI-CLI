@@ -1,23 +1,30 @@
 import argparse
 import asyncio
-from rich.console import Console
-from rich.panel import Panel
+
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
+from rich.console import Console
+from rich.panel import Panel
+
 from .client import Telegram
 from .commands import execute
 from .config import APP_DIR
 
 console = Console()
 
+
 async def run_interactive(tg):
-    console.print(Panel.fit(
-        "[bold #B998DD]SUYZISS TELEGRAM[/]\n"
-        "[dim]Hybrid terminal client • MTProto • Termux ARM64[/]\n"
-        "Введите [bold]help[/] для списка команд.",
-        border_style="#63589F",
-    ))
-    session = PromptSession(history=FileHistory(str(APP_DIR / "command_history")))
+    console.print(
+        Panel.fit(
+            "[bold #B998DD]SUYZISS TELEGRAM[/]\n"
+            "[dim]Hybrid terminal client • MTProto • Termux ARM64[/]\n"
+            "Введите [bold]help[/] для списка команд.",
+            border_style="#63589F",
+        )
+    )
+    session = PromptSession(
+        history=FileHistory(str(APP_DIR / "command_history"))
+    )
     while True:
         try:
             line = await session.prompt_async("suyziss> ")
@@ -27,12 +34,21 @@ async def run_interactive(tg):
             if not await execute(tg, line):
                 break
         except Exception as exc:
-            console.print(f"[red]Ошибка:[/] {exc}")
+            console.print(f"[red]Ошибка:[/] {type(exc).__name__}: {exc}")
+
 
 async def async_main():
-    parser = argparse.ArgumentParser(prog="suyziss-tg")
-    parser.add_argument("command", nargs="?", default="interactive")
-    parser.add_argument("args", nargs="*")
+    parser = argparse.ArgumentParser(
+        prog="suyziss-tg",
+        description="Suyziss Telegram — hybrid CLI/TUI client",
+    )
+    parser.add_argument(
+        "command",
+        nargs="?",
+        default="interactive",
+        help="команда; без команды запускается интерактивный режим",
+    )
+    parser.add_argument("args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
 
     tg = Telegram()
@@ -42,10 +58,10 @@ async def async_main():
         if args.command == "interactive":
             await run_interactive(tg)
         else:
-            command_line = " ".join([args.command, *args.args])
-            await execute(tg, command_line)
+            await execute(tg, [args.command, *args.args])
     finally:
         await tg.close()
+
 
 def main():
     try:
@@ -53,8 +69,9 @@ def main():
     except KeyboardInterrupt:
         console.print("\n[yellow]Остановлено.[/]")
     except Exception as exc:
-        console.print(f"[red]Ошибка запуска:[/] {exc}")
+        console.print(f"[red]Ошибка запуска:[/] {type(exc).__name__}: {exc}")
         raise SystemExit(1)
+
 
 if __name__ == "__main__":
     main()
