@@ -102,7 +102,7 @@ function renderChats() {
     const initial = escapeHtml((chat.title || "?").trim().slice(0,1));
     const preview = chat.preview || (chat.username ? "@" + chat.username : "Нет сообщений");
     return `<article class="chat-row ${chat.pinned ? "pinned" : ""}" data-id="${chat.id}">
-      <div class="chat-avatar">${initial}</div>
+      <div class="chat-avatar"><img src="${chat.avatar_url}" alt="" loading="lazy" onerror="this.remove()"><span>${initial}</span></div>
       <div class="chat-meta">
         <div class="chat-line"><strong>${escapeHtml(chat.title)}</strong><span class="chat-time">${shortTime(chat.date)}</span></div>
         <div class="chat-line"><span class="chat-preview">${escapeHtml(preview)}</span>${chat.unread ? `<span class="unread">${chat.unread > 99 ? "99+" : chat.unread}</span>` : ""}</div>
@@ -116,15 +116,21 @@ function renderChats() {
 }
 function messageMarkup(message) {
   const text = message.text || ({
-    photo:"📷 Фото", video:"🎬 Видео", voice:"🎤 Голосовое сообщение",
+    photo:"", video:"", voice:"🎤 Голосовое сообщение",
     audio:"🎵 Аудио", document:"📎 Документ", file:"📎 Вложение"
   }[message.media_kind] || "");
+  const mediaPreview = message.media_url && message.media_kind === "photo"
+    ? `<img class="message-media" src="${message.media_url}" loading="lazy" alt="Фото">`
+    : message.media_url && message.media_kind === "video"
+      ? `<video class="message-media" src="${message.media_url}" controls preload="metadata"></video>`
+      : "";
   const mediaAction = message.media ? `<button data-action="download" data-id="${message.id}">Скачать</button>` : "";
   const ownActions = message.out ? `<button data-action="edit" data-id="${message.id}">Изменить</button><button data-action="delete" data-id="${message.id}">Удалить</button>` : "";
   return `<article class="message ${message.out ? "out" : "in"}" data-id="${message.id}">
     ${message.reply_to ? `<div class="chat-preview">↪ Ответ на #${message.reply_to}</div>` : ""}
     ${!message.out && state.activeChat?.is_group ? `<div class="message-sender">${escapeHtml(message.sender || "")}</div>` : ""}
-    <div class="message-text">${escapeHtml(text)}</div>
+    ${mediaPreview}
+    ${text ? `<div class="message-text">${escapeHtml(text)}</div>` : ""}
     <div class="message-foot"><span>${shortTime(message.date)}</span>${message.edited ? "<span>изм.</span>" : ""}${message.out ? "<span>✓✓</span>" : ""}</div>
     <div class="message-actions"><button data-action="reply" data-id="${message.id}">Ответить</button><button data-action="react" data-id="${message.id}">Реакция</button>${mediaAction}${ownActions}</div>
   </article>`;
@@ -158,7 +164,7 @@ async function openChat(id) {
   $("reply-preview").classList.add("hidden");
   $("chat-title").textContent = chat.title;
   $("chat-subtitle").textContent = chat.username ? "@" + chat.username : chat.is_channel ? "Канал" : chat.is_group ? "Группа" : "Telegram";
-  $("chat-avatar").textContent = (chat.title || "?").slice(0,1);
+  $("chat-avatar").innerHTML = `<span>${escapeHtml((chat.title || "?").slice(0,1))}</span><img src="/api/chats/${chat.id}/avatar" alt="" onerror="this.remove()">`;
   $("chats-view").classList.remove("active");
   $("profile-view").classList.remove("active");
   $("conversation-view").classList.add("active");
@@ -315,8 +321,8 @@ function renderProfile() {
   const p = state.profile || {};
   $("profile-name").textContent = p.name || "Профиль";
   $("profile-username").textContent = p.username ? "@" + p.username : "Telegram";
-  $("profile-avatar").textContent = (p.name || "S").slice(0,1);
-  $("profile-button").textContent = (p.name || "S").slice(0,1);
+  $("profile-avatar").innerHTML = `<span>${escapeHtml((p.name || "S").slice(0,1))}</span><img src="/api/profile/avatar" alt="" onerror="this.remove()">`;
+  $("profile-button").innerHTML = `<span>${escapeHtml((p.name || "S").slice(0,1))}</span><img src="/api/profile/avatar" alt="" onerror="this.remove()">`;
 }
 function showView(name) {
   clearInterval(state.poll);
