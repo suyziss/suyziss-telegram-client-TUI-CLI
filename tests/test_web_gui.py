@@ -7,8 +7,10 @@ def test_mobile_gui_routes_are_registered():
     assert "/api/state" in paths
     assert "/api/dialogs" in paths
     assert "/api/chats/{chat_id}/messages" in paths
+    assert "/assets" in paths
 
 
-def test_api_documentation_is_not_exposed():
-    assert app.docs_url is None
-    assert app.redoc_url is None
+def test_api_documentation_routes_are_not_exposed():
+    paths = {route.path for route in app.routes}
+    assert "/docs" not in paths
+    assert "/redoc" not in paths
