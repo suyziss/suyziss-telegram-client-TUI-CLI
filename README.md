@@ -5,7 +5,7 @@ Suyziss Telegram is a Telegram MTProto client for Termux. Version 0.4.0 introduc
 ## Architecture
 
 - **Telegram engine:** Telethon / MTProto.
-- **GUI backend:** FastAPI + Uvicorn, running locally in Termux.
+- **GUI backend:** Starlette + Uvicorn, running locally in Termux.
 - **Mobile interface:** responsive HTML, CSS and JavaScript, styled after the familiar Telegram mobile layout.
 - **Local address:** `http://127.0.0.1:8765`.
 - **Session storage:** `~/.suyziss-telegram/`.
