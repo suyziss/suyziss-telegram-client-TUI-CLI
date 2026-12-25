@@ -48,6 +48,13 @@
       <div class="search-wrap">
         <span>⌕</span>
         <input id="chat-filter" type="search" placeholder="Поиск чатов">
+        <button id="archive-toggle" class="text-button" type="button">Архив</button>
+      </div>
+      <div class="chat-filters" role="group" aria-label="Фильтр диалогов">
+        <button class="filter-chip selected" data-chat-filter="all" type="button">Все</button>
+        <button class="filter-chip" data-chat-filter="unread" type="button">Непрочитанные</button>
+        <button class="filter-chip" data-chat-filter="groups" type="button">Группы</button>
+        <button class="filter-chip" data-chat-filter="channels" type="button">Каналы</button>
       </div>
       <div id="chat-list" class="chat-list"></div>
       <div id="empty-chats" class="empty-state hidden">Диалогов пока нет</div>
