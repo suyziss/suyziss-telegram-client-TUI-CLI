@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from telethon import TelegramClient, functions, types
-from telethon.errors import SessionPasswordNeededError
+from telethon.errors import FloodWaitError, RPCError, SessionPasswordNeededError
 
 from .config import credentials, SESSION_PATH
 
@@ -15,7 +15,7 @@ class Telegram:
             api_hash,
             device_model="Suyziss Telegram CLI",
             system_version="Android / Termux ARM64",
-            app_version="0.2.0",
+            app_version="0.3.0",
         )
 
     async def connect(self):
@@ -33,6 +33,13 @@ class Telegram:
             except SessionPasswordNeededError:
                 password = input("Пароль двухэтапной проверки: ")
                 await self.client.sign_in(password=password)
+
+        session_file = Path(f"{SESSION_PATH}.session")
+        if session_file.exists():
+            try:
+                session_file.chmod(0o600)
+            except OSError:
+                pass
 
         me = await self.client.get_me()
         return getattr(me, "username", None) or str(me.id)
@@ -56,9 +63,10 @@ class Telegram:
 
         try:
             return await self.client.get_entity(value)
-        except Exception:
-            # Username lookups can raise Telegram RPC errors. Search cached
-            # dialogs as a fallback; the original error is surfaced if absent.
+        except FloodWaitError:
+            raise
+        except (ValueError, TypeError, RPCError):
+            # Invalid usernames and title-like input fall back to cached dialogs.
             pass
 
         dialogs = await self.client.get_dialogs(limit=1000)
