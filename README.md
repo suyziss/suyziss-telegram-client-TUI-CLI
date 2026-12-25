@@ -12,12 +12,14 @@ Suyziss Telegram is a Telegram MTProto client for Termux. Version 0.4.0 introduc
 
 The GUI is served only on loopback (127.0.0.1). It is not exposed to the Wi-Fi/LAN network. Keep the Termux server running while using the browser interface. This is a local browser-based mobile interface, not an APK or native Android application.
 
-## Install
+## Install on Termux (ARM64)
+
+Install Termux from a trusted source, open it, then run:
 
 ```bash
 pkg update && pkg upgrade
-pkg install python git
-git clone https://github.com/suyziss/suyziss-telegram-client-TUI-CLI.git
+pkg install python git nano
+git clone --branch rework/mobile-gui-v2 --single-branch https://github.com/suyziss/suyziss-telegram-client-TUI-CLI.git
 cd suyziss-telegram-client-TUI-CLI
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
@@ -38,8 +40,19 @@ Do not share or commit `.env`, `*.session`, or session journals. The account ses
 
 ## Launch the mobile GUI
 
+Start the server from the project directory:
+
 ```bash
 python -m suyziss_tg
+```
+
+Keep this Termux session running. Open the Android browser and visit `http://127.0.0.1:8765`. To stop the server, return to Termux and press `Ctrl+C` (volume-down + C on the Termux extra-keys row if enabled).
+
+To update this test branch later:
+
+```bash
+git pull --ff-only origin rework/mobile-gui-v2
+python -m pip install -r requirements.txt
 ```
 
 Open this address in the Android browser if it does not open automatically:
@@ -52,17 +65,19 @@ The first launch presents the Telegram login flow in the browser, including the 
 
 ## GUI features in this migration baseline
 
-- Mobile chat list with local filtering and unread counters.
-- Chat history and five-second refresh while a conversation is open.
+- Mobile chat list with local filtering, unread counters, archive view and chat categories.
+- Telegram chat/profile avatars with local image caching.
+- Chat history with older-message pagination and incremental new-message polling.
 - Send messages and reply to a message.
 - Edit and delete your own messages where Telegram permits it.
 - Send emoji reactions.
 - Upload files up to 50 MB and download message attachments.
+- Inline photo and video previews; audio/voice and other files remain downloadable attachments.
 - Search messages in the active chat.
 - Mark chats as read.
 - Profile screen and account details.
 
-The GUI is an initial functional migration baseline. It is not yet feature-complete with the official Telegram client. Group/channel administration, albums, stickers, voice messages, calls, push notifications, advanced settings, and the Suyziss plugin SDK are not implemented in this baseline.
+This development branch is an early GUI rework, not a feature-complete Telegram client. Album grouping, sticker rendering, in-browser audio playback, calls, push notifications, advanced settings, and the Suyziss plugin SDK are not implemented yet.
 
 ## Optional terminal modes
 
