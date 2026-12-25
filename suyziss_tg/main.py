@@ -1,0 +1,60 @@
+import argparse
+import asyncio
+from rich.console import Console
+from rich.panel import Panel
+from prompt_toolkit import PromptSession
+from prompt_toolkit.history import FileHistory
+from .client import Telegram
+from .commands import execute
+from .config import APP_DIR
+
+console = Console()
+
+async def run_interactive(tg):
+    console.print(Panel.fit(
+        "[bold #B998DD]SUYZISS TELEGRAM[/]\n"
+        "[dim]Hybrid terminal client • MTProto • Termux ARM64[/]\n"
+        "Введите [bold]help[/] для списка команд.",
+        border_style="#63589F",
+    ))
+    session = PromptSession(history=FileHistory(str(APP_DIR / "command_history")))
+    while True:
+        try:
+            line = await session.prompt_async("suyziss> ")
+        except (EOFError, KeyboardInterrupt):
+            break
+        try:
+            if not await execute(tg, line):
+                break
+        except Exception as exc:
+            console.print(f"[red]Ошибка:[/] {exc}")
+
+async def async_main():
+    parser = argparse.ArgumentParser(prog="suyziss-tg")
+    parser.add_argument("command", nargs="?", default="interactive")
+    parser.add_argument("args", nargs="*")
+    args = parser.parse_args()
+
+    tg = Telegram()
+    try:
+        username = await tg.connect()
+        console.print(f"[green]Подключено:[/] {username}")
+        if args.command == "interactive":
+            await run_interactive(tg)
+        else:
+            command_line = " ".join([args.command, *args.args])
+            await execute(tg, command_line)
+    finally:
+        await tg.close()
+
+def main():
+    try:
+        asyncio.run(async_main())
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Остановлено.[/]")
+    except Exception as exc:
+        console.print(f"[red]Ошибка запуска:[/] {exc}")
+        raise SystemExit(1)
+
+if __name__ == "__main__":
+    main()
