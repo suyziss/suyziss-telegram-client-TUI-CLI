@@ -123,7 +123,9 @@ function messageMarkup(message) {
     ? `<img class="message-media" src="${message.media_url}" loading="lazy" alt="Фото">`
     : message.media_url && message.media_kind === "video"
       ? `<video class="message-media" src="${message.media_url}" controls preload="metadata"></video>`
-      : "";
+      : message.media_url && ["audio", "voice"].includes(message.media_kind)
+        ? `<audio class="message-audio" src="${message.media_url}" controls preload="none"></audio>`
+        : "";
   const mediaAction = message.media ? `<button data-action="download" data-id="${message.id}">Скачать</button>` : "";
   const ownActions = message.out ? `<button data-action="edit" data-id="${message.id}">Изменить</button><button data-action="delete" data-id="${message.id}">Удалить</button>` : "";
   return `<article class="message ${message.out ? "out" : "in"}" data-id="${message.id}">
