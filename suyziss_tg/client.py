@@ -42,6 +42,11 @@ class Telegram:
             await self.client.disconnect()
 
     async def resolve_chat(self, value):
+        if not isinstance(value, (str, int)):
+            if hasattr(value, "id"):
+                return value
+            raise ValueError("Неизвестный тип адресата.")
+
         value = str(value).strip()
         if not value:
             raise ValueError("Не указан чат.")
@@ -51,7 +56,9 @@ class Telegram:
 
         try:
             return await self.client.get_entity(value)
-        except (ValueError, TypeError):
+        except Exception:
+            # Username lookups can raise Telegram RPC errors. Search cached
+            # dialogs as a fallback; the original error is surfaced if absent.
             pass
 
         dialogs = await self.client.get_dialogs(limit=1000)
