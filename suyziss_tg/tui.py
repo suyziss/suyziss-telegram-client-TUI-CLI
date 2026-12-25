@@ -2,6 +2,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widgets import Footer, Header, Input, Label, ListItem, ListView, RichLog, Static
 from rich.text import Text
+from telethon import events
 
 from .commands import HELP
 
@@ -43,13 +44,35 @@ class SuyzissApp(App):
                 yield ListView(id="chats")
             with Vertical(id="chat-pane"):
                 yield Static("Выбери чат слева", id="active-chat")
-                yield RichLog(id="chat-log", wrap=True, markup=True, highlight=False)
+                yield RichLog(id="chat-log", wrap=True, markup=False, highlight=False)
                 yield Input(placeholder="Сообщение…  (Enter — отправить)", id="composer")
         yield Static("Подключение…", id="status")
         yield Footer()
 
     async def on_mount(self):
+        self.telegram.client.add_event_handler(
+            self.on_new_message, events.NewMessage(incoming=True)
+        )
+        self.query_one("#composer", Input).focus()
         await self.load_chats()
+
+    async def on_new_message(self, event):
+        if self.current_dialog is None:
+            return
+        if event.chat_id != self.current_dialog.id:
+            return
+        sender = await event.get_sender()
+        sender_name = (
+            getattr(sender, "username", None)
+            or getattr(sender, "first_name", None)
+            or str(event.sender_id or "Telegram")
+        )
+        body = event.raw_text or ("[медиа]" if event.message.media else "[событие]")
+        log = self.query_one("#chat-log", RichLog)
+        log.write(Text(f"{sender_name}  ·  #{event.message.id}\\n", style="bold #b998dd"))
+        log.write(body)
+        log.write("")
+        self.set_status("Новое сообщение получено.")
 
     def set_status(self, value):
         self.query_one("#status", Static).update(value)
@@ -83,7 +106,7 @@ class SuyzissApp(App):
         dialog = self.current_dialog
         title = dialog.name or "Чат"
         self.query_one("#active-chat", Static).update(
-            f"[bold #f3e0f7]{title}[/bold #f3e0f7]  [dim]ID: {dialog.id}[/dim]"
+            Text(f"{title}  •  ID: {dialog.id}", style="bold #f3e0f7")
         )
         log = self.query_one("#chat-log", RichLog)
         log.clear()
