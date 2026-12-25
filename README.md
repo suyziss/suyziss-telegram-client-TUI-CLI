@@ -37,6 +37,11 @@ python -m suyziss_tg
 - `/help` shows TUI commands.
 - `/refresh` reloads dialogs.
 - `/read` marks the active chat as read.
+- `/history [limit]`, `/search <query>`
+- `/reply <id> <text>`, `/edit <id> <text>`, `/delete <id>`
+- `/pin <id>`, `/unpin <id>`, `/react <id> <emoji>`
+- `/upload <path> [caption]`, `/download <id> [directory]`
+- `/forward <id> <destination>`, `/contacts`, `/profile`
 - Ctrl+R refreshes chats; Ctrl+Q quits.
 
 ## Run the interactive shell
