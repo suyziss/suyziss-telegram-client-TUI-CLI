@@ -1,0 +1,14 @@
+[project]
+name = "suyziss-telegram"
+version = "0.1.0"
+description = "Hybrid Telegram client for Termux (CLI + terminal UI)"
+requires-python = ">=3.10"
+dependencies = [
+  "Telethon>=1.36,<2",
+  "rich>=13.7",
+  "prompt-toolkit>=3.0.43",
+  "python-dotenv>=1.0"
+]
+
+[project.scripts]
+suyziss-tg = "suyziss_tg.main:main"
